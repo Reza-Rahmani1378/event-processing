@@ -6,6 +6,7 @@ import com.rezarahmani.eventprocessing.service.AddEventService;
 import com.rezarahmani.eventprocessing.service.AddEventServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 import java.util.Date;
 import java.util.Optional;
@@ -13,6 +14,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class EventProcessingApplicationTests {
@@ -56,6 +58,29 @@ class EventProcessingApplicationTests {
         assertThat(savedEvent.getClickTime()).isNotNull();
     }
 
+    @Test
+    void recordsClickTimeWithoutLosingImpressionDetails() {
+        var impression = AddEvent.builder()
+                .requestId("request-1")
+                .adId("ad-1")
+                .impressionTime(100L)
+                .build();
+        var click = AddEvent.builder()
+                .requestId("request-1")
+                .clickTime(150L)
+                .build();
+        when(addEventRepository.findById("request-1")).thenReturn(Optional.of(impression));
+
+        addEventService.saveAddEvent(click);
+
+        var captor = ArgumentCaptor.forClass(AddEvent.class);
+        verify(addEventRepository).save(captor.capture());
+        var savedEvent = captor.getValue();
+        assertThat(savedEvent.getClickTime()).isEqualTo(150L);
+        assertThat(savedEvent.getRequestId()).isEqualTo("request-1");
+        assertThat(savedEvent.getImpressionTime()).isEqualTo(100L);
+        assertThat(savedEvent.getAdId()).isEqualTo("ad-1");
+    }
 
     private AddEvent getAddEventEntity() {
         return AddEvent.builder()
